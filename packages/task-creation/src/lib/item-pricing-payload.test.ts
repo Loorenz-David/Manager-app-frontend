@@ -5,11 +5,13 @@ import {
   PreOrderFormSchema,
   type InternalFormValues,
   type PreOrderFormValues,
+  type WorkerInternalFormValues,
 } from "../types";
 import {
   buildShopifyPreorderSection,
   normalizeInternalFormPayload,
   normalizeReturnFormPayload,
+  normalizeWorkerInternalFormPayload,
 } from "./normalize-task-form-payload";
 import { buildPreOrderFormDefaultValues } from "./pre-order-form-default-values";
 
@@ -341,6 +343,69 @@ describe("inline item pricing payload", () => {
       currency: "swedish_krona",
     });
     expect(payload.item).not.toHaveProperty("expected_sale_price_minor");
+  });
+});
+
+function buildWorkerValues(quantity = 1): WorkerInternalFormValues {
+  return {
+    item: {
+      designer: "",
+      article_number: "0001297",
+      sku: "",
+      quantity,
+      item_position: undefined,
+      item_category_id: "cat_wood",
+      major_category: "wood",
+    },
+    item_issues: [],
+    item_issue_selection_draft: {},
+    needs_photo_assignment: null,
+    needs_cleaning_assignment: null,
+    oiling_treatment_assignment: [],
+  };
+}
+
+describe("worker internal form: hidden looked-up purchase cost", () => {
+  it("sends the looked-up purchase cost per piece, multiplied by quantity, with currency", () => {
+    const payload = normalizeWorkerInternalFormPayload(
+      buildWorkerValues(2),
+      ids,
+      "wsec_wood_fix",
+      8100,
+    );
+
+    expect(payload.item).toMatchObject({
+      purchase_cost_minor: 1620000,
+      currency: "swedish_krona",
+    });
+    expect(payload.item).not.toHaveProperty("expected_sale_price_minor");
+  });
+
+  it("sends no price fields when the lookup returned no purchase price", () => {
+    const payload = normalizeWorkerInternalFormPayload(
+      buildWorkerValues(),
+      ids,
+      "wsec_wood_fix",
+    );
+    const item = payload.item as Record<string, unknown>;
+
+    expect(item).not.toHaveProperty("purchase_cost_minor");
+    expect(item).not.toHaveProperty("expected_sale_price_minor");
+    expect(item).not.toHaveProperty("currency");
+  });
+
+  it("keeps a looked-up purchase cost of zero", () => {
+    const payload = normalizeWorkerInternalFormPayload(
+      buildWorkerValues(),
+      ids,
+      "wsec_wood_fix",
+      0,
+    );
+
+    expect(payload.item).toMatchObject({
+      purchase_cost_minor: 0,
+      currency: "swedish_krona",
+    });
   });
 });
 

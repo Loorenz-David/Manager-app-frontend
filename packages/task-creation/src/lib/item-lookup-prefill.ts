@@ -46,23 +46,27 @@ export function selectInternalLookupResult(
   return items.find((item) => item.external_source === null) ?? null;
 }
 
+/** The lookup's per-piece purchase price in major units, or null when absent or invalid. */
+export function resolveLookupPurchasePrice(
+  selectedItem: Pick<ItemLookupResult, "purchase_price_minor">,
+): number | null {
+  const purchasePriceMinor = selectedItem.purchase_price_minor;
+  const purchasePrice =
+    purchasePriceMinor != null ? fromMinorUnits(purchasePriceMinor) : null;
+  return purchasePrice != null &&
+    Number.isFinite(purchasePrice) &&
+    purchasePrice >= 0
+    ? purchasePrice
+    : null;
+}
+
 export function applyPurchasePriceLookupResult(
   form: PurchasePriceForm,
   selectedItem: Pick<ItemLookupResult, "purchase_price_minor">,
 ): void {
-  const purchasePriceMinor = selectedItem.purchase_price_minor;
-  const purchasePrice =
-    purchasePriceMinor != null ? fromMinorUnits(purchasePriceMinor) : null;
-  const validPurchasePrice =
-    purchasePrice != null &&
-    Number.isFinite(purchasePrice) &&
-    purchasePrice >= 0
-      ? purchasePrice
-      : null;
-
   form.setValue(
     "item_pricing.purchase_cost_per_piece",
-    validPurchasePrice,
+    resolveLookupPurchasePrice(selectedItem),
     { shouldDirty: true },
   );
 }

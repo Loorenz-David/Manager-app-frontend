@@ -40,6 +40,7 @@ import {
   createLookupResultSignature,
   findCachedItemCategoryOption,
   applyLookupPropertiesResult,
+  resolveLookupPurchasePrice,
   selectPurchaseApiLookupResult,
 } from "../lib/item-lookup-prefill";
 import { useLookupItemImages } from "../hooks/use-lookup-item-images";
@@ -123,6 +124,9 @@ export function WorkerInternalFormContent(): React.JSX.Element {
 
   const lastAppliedLookupSignatureRef = useRef<string | null>(null);
   const lookupInjectedRef = useRef<Record<string, unknown>>({});
+  // Hidden from the worker on purpose: the purchase price from the item lookup
+  // is never rendered, only sent with the task so the item's cost is registered.
+  const lookupPurchaseCostRef = useRef<number | null>(null);
 
   const form = useForm<WorkerInternalFormValues>({
     resolver: zodResolver(WorkerInternalFormSchema),
@@ -175,6 +179,7 @@ export function WorkerInternalFormContent(): React.JSX.Element {
     }
     // Worker major_category is an invariant of this form, never lookup-clear it.
     lookupInjectedRef.current = {};
+    lookupPurchaseCostRef.current = null;
     applyLookupImages([]);
   };
 
@@ -299,6 +304,9 @@ export function WorkerInternalFormContent(): React.JSX.Element {
     form.setValue("item.major_category", "wood", {
       shouldDirty: false,
     });
+    lookupPurchaseCostRef.current = isWoodCategory
+      ? resolveLookupPurchasePrice(selectedItem)
+      : null;
     applyLookupPropertiesResult(form, selectedItem);
 
     if (isWoodCategory) {
@@ -395,6 +403,7 @@ export function WorkerInternalFormContent(): React.JSX.Element {
         currentUserClientId,
       },
       defaultWoodFixSection.client_id,
+      lookupPurchaseCostRef.current,
     );
 
     const result = await createTask.mutateAsync(payload);
@@ -405,6 +414,7 @@ export function WorkerInternalFormContent(): React.JSX.Element {
     regenerateIds();
     lastAppliedLookupSignatureRef.current = null;
     lookupInjectedRef.current = {};
+    lookupPurchaseCostRef.current = null;
     callbacks.candidateGate?.clear?.();
     if (outcome !== "reset-stay") {
       surface.close(TASK_CREATION_WORKER_INTERNAL_SURFACE_ID);

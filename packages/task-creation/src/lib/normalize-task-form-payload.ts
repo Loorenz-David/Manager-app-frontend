@@ -367,15 +367,25 @@ export function normalizeInternalFormPayload(
   };
 }
 
+/**
+ * `lookupPurchaseCostPerPiece` is the purchase price the item lookup returned.
+ * The worker form never shows it (workers must not see purchase prices), but it
+ * is sent so the item's purchase cost is registered at creation, exactly as the
+ * manager form sends it.
+ */
 export function normalizeWorkerInternalFormPayload(
   values: WorkerInternalFormValues,
   ids: BaseIds,
   defaultWoodFixSectionId: string,
+  lookupPurchaseCostPerPiece: number | null = null,
 ): Record<string, unknown> {
   const issueFields = buildIssueFields(values.item_issues);
   const itemFields = buildItemFields(
     values.item,
-    undefined,
+    {
+      purchase_cost_per_piece: lookupPurchaseCostPerPiece,
+      expected_sale_price_per_piece: null,
+    },
     ids.itemClientId,
     Boolean(issueFields),
   );
