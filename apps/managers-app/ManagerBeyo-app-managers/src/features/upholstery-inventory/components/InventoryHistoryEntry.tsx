@@ -16,21 +16,21 @@ const AMOUNT_TONE: Record<HistoryLineTone, string> = {
   neutral: "text-foreground",
 };
 
-/** One plain line: "Used 2.5 m · #1214", who and when, and the stock after it. */
+/** One plain line: "Used 2.5 m · A-1042" (the article number), who and when, and the stock after it. */
 export function InventoryHistoryEntry({
   line,
   isNewest,
   isLast,
   onOpenTask,
 }: InventoryHistoryEntryProps): React.JSX.Element {
-  const onlyTask = line.tasks.length === 1 ? line.tasks[0] : null;
+  const onlyTaskId = line.tasks.length === 1 ? line.tasks[0].taskId : null;
 
   return (
     <TimelineItem
       data-testid="inventory-history-entry"
       emphasis={isNewest}
       isLast={isLast}
-      onClick={onlyTask ? () => onOpenTask(onlyTask.taskId) : undefined}
+      onClick={onlyTaskId ? () => onOpenTask(onlyTaskId) : undefined}
     >
       <div className="flex min-w-0 items-baseline gap-3">
         <p className="min-w-0 flex-1 truncate text-sm text-foreground">

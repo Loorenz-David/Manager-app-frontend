@@ -6,14 +6,15 @@ import { getHistoryActorLabel, humanize } from "./inventory-history";
 
 /**
  * The plain-language history: one line per thing that happened to the fabric
- * ("Used 2.5 m · #1214"), with the stock left after it. Bookkeeping rows
+ * ("Used 2.5 m · A-1042"), with the stock left after it. Bookkeeping rows
  * (re-allocations, requirement state changes) are hidden; the task they
  * concern is shown on the line that caused them.
  */
 
 export type HistoryLineTone = "in" | "out" | "neutral";
 
-export type HistoryLineTask = { taskId: string; label: string };
+/** What a line is about: the item's article number, tapping opens its task. */
+export type HistoryLineTask = { taskId: string | null; label: string };
 
 export type HistoryLine = {
   id: string;
@@ -51,18 +52,26 @@ function signed(value: string | null): string | null {
   return `${decimal.isNegative() ? MINUS : "+"}${formatMeters(decimal.abs().toString())}`;
 }
 
-function taskLabel(task: { task_scalar_id: number; is_deleted: boolean }): string {
-  return `#${task.task_scalar_id}${task.is_deleted ? " (deleted)" : ""}`;
+type HistoryRef = Pick<InventoryHistoryRecord, "task" | "item">;
+
+/** The article number people know the item by; the task number only when there is no item. */
+function refLabel({ task, item }: HistoryRef): string | null {
+  const article = item?.article_number?.trim() || item?.sku?.trim();
+  if (article) return article;
+  if (task) return `#${task.task_scalar_id}${task.is_deleted ? " (deleted)" : ""}`;
+  return null;
 }
 
 function linesTasks(record: InventoryHistoryRecord): HistoryLineTask[] {
-  const sources = record.task ? [record.task] : record.children.map((child) => child.task);
+  const sources: HistoryRef[] = record.task || record.item ? [record] : record.children;
   const seen = new Set<string>();
   const tasks: HistoryLineTask[] = [];
-  for (const task of sources) {
-    if (!task || seen.has(task.client_id)) continue;
-    seen.add(task.client_id);
-    tasks.push({ taskId: task.client_id, label: taskLabel(task) });
+  for (const source of sources) {
+    const label = refLabel(source);
+    const key = source.item?.client_id ?? source.task?.client_id;
+    if (!label || !key || seen.has(key)) continue;
+    seen.add(key);
+    tasks.push({ taskId: source.task?.client_id ?? null, label });
   }
   return tasks;
 }

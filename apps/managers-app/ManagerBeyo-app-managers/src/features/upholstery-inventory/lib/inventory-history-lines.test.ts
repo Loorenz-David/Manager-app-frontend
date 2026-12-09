@@ -54,6 +54,30 @@ describe("toHistoryLine", () => {
     expect(line?.actorLabel).toBe("Betty");
   });
 
+  it("names the item by its article number, not an id, and still opens the task", () => {
+    const item = (client_id: string, article_number: string | null, sku: string | null = null) => ({
+      client_id,
+      article_number,
+      sku,
+      item_category_snapshot: null,
+    });
+    const line = toHistoryLine(
+      historyRecord({
+        movement_type: "used_direct",
+        quantity_meters: "2.000",
+        children: [
+          childRecord({ task: task179, item: item("itm_1", "A-1042") }),
+          childRecord({ client_id: "c2", task: task179, item: item("itm_1", "A-1042") }),
+          childRecord({ client_id: "c3", task: null, item: item("itm_2", null, "SKU-7") }),
+        ],
+      }),
+    );
+    expect(line?.tasks).toEqual([
+      { taskId: "tsk_179", label: "A-1042" },
+      { taskId: null, label: "SKU-7" },
+    ]);
+  });
+
   it("explains a floored stock and an unrecorded change", () => {
     const line = toHistoryLine(
       historyRecord({
