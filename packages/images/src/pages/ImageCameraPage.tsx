@@ -24,6 +24,14 @@ export function ImageCameraPage(): React.JSX.Element {
   const [isSelecting, setIsSelecting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const flashTimeoutRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     header?.setTitle("");
@@ -68,23 +76,35 @@ export function ImageCameraPage(): React.JSX.Element {
       return;
     }
 
+    const pendingBlob = captureFrame();
+    if (!pendingBlob) {
+      return;
+    }
+
+    // The frame is frozen at this point — acknowledge the tap now, not after
+    // the encode.
+    triggerFlash();
+    navigator.vibrate?.(10);
     setIsCapturing(true);
 
     try {
-      const blob = await captureFrame();
-      if (!blob) {
+      const blob = await pendingBlob;
+
+      // The camera was closed while the frame encoded: drop the capture
+      // instead of opening the editor over whatever is on screen now.
+      if (!blob || !isMountedRef.current) {
         return;
       }
 
-      triggerFlash();
-      navigator.vibrate?.(10);
       const capturedImage = onCapture(blob);
 
       if (captureFlow === "camera-to-editor") {
         onEditCapturedImage?.(capturedImage);
       }
     } finally {
-      setIsCapturing(false);
+      if (isMountedRef.current) {
+        setIsCapturing(false);
+      }
     }
   }, [
     captureFlow,

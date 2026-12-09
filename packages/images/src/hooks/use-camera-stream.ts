@@ -5,13 +5,17 @@ import {
   detachCameraStream,
   prewarmCameraStream,
 } from "../lib/camera-session-manager";
+import { DEFAULT_IMAGE_COMPRESSION_OPTIONS } from "../lib/compress-image-for-upload";
+
+const CAPTURE_MIME_TYPE = "image/jpeg";
+const CAPTURE_QUALITY = 0.92;
 
 type UseCameraStreamResult = {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   isReady: boolean;
   hasError: boolean;
   startStream: () => Promise<void>;
-  captureFrame: () => Promise<Blob | null>;
+  captureFrame: () => Promise<Blob | null> | null;
 };
 
 export { prewarmCameraStream };
@@ -51,29 +55,52 @@ export function useCameraStream(sessionId: string): UseCameraStreamResult {
     }
   }, [sessionId]);
 
-  const captureFrame = useCallback(async (): Promise<Blob | null> => {
+  // Returns null synchronously when no frame can be taken. Otherwise the frame
+  // is already frozen (drawn) when this returns, and the promise only covers
+  // the encode — so callers can give tap feedback immediately.
+  //
+  // Encode as JPEG at the upload size: a lossless PNG of the full-resolution
+  // frame took seconds on phones (iOS especially), and during that gap the tap
+  // looked dead and the editor opened late — even after the camera had been
+  // closed. The upload pipeline re-encodes to its own format anyway.
+  const captureFrame = useCallback((): Promise<Blob | null> | null => {
     const video = videoRef.current;
     if (!video || !isReady || video.videoWidth === 0 || video.videoHeight === 0) {
       return null;
     }
 
-    const size = Math.min(video.videoWidth, video.videoHeight);
-    const sourceX = Math.floor((video.videoWidth - size) / 2);
-    const sourceY = Math.floor((video.videoHeight - size) / 2);
+    const sourceSize = Math.min(video.videoWidth, video.videoHeight);
+    const sourceX = Math.floor((video.videoWidth - sourceSize) / 2);
+    const sourceY = Math.floor((video.videoHeight - sourceSize) / 2);
+    const outputSize = Math.min(
+      sourceSize,
+      DEFAULT_IMAGE_COMPRESSION_OPTIONS.maxWidthPx,
+      DEFAULT_IMAGE_COMPRESSION_OPTIONS.maxHeightPx,
+    );
 
     const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = outputSize;
+    canvas.height = outputSize;
 
     const context = canvas.getContext('2d');
     if (!context) {
       return null;
     }
 
-    context.drawImage(video, sourceX, sourceY, size, size, 0, 0, size, size);
+    context.drawImage(
+      video,
+      sourceX,
+      sourceY,
+      sourceSize,
+      sourceSize,
+      0,
+      0,
+      outputSize,
+      outputSize,
+    );
 
     return new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((blob) => resolve(blob), "image/png");
+      canvas.toBlob((blob) => resolve(blob), CAPTURE_MIME_TYPE, CAPTURE_QUALITY);
     });
   }, [isReady]);
 
