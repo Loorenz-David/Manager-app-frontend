@@ -160,6 +160,7 @@ export async function fetchOrders(
     {
       ...paginationParams(params),
       states: csv(params.states),
+      upholstery_inventory_ids: csv(params.upholsteryInventoryIds),
     },
   );
   return mapPagination(response.data.orders_pagination);

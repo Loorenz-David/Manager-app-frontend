@@ -9,15 +9,10 @@ import type { UpholsteryInventoryId } from "@/types/common";
 
 import { useUpholsteryInventoryHistoryInfiniteQuery } from "../api/use-upholstery-inventory-history-infinite-query";
 import {
-  describeHistoryRecord,
   flattenHistoryPages,
   getHistoryDriftBanner,
-  type HistoryRecordDescription,
 } from "../lib/inventory-history";
-
-export type InventoryHistoryEntryViewModel = HistoryRecordDescription & {
-  children: HistoryRecordDescription[];
-};
+import { toHistoryLines, type HistoryLine } from "../lib/inventory-history-lines";
 
 export function useInventoryHistoryTimelineController(
   inventoryId: UpholsteryInventoryId,
@@ -26,12 +21,8 @@ export function useInventoryHistoryTimelineController(
   const surface = useSurface();
   const pages = query.data?.pages;
 
-  const entries = useMemo<InventoryHistoryEntryViewModel[]>(
-    () =>
-      flattenHistoryPages(pages ?? []).map((record) => ({
-        ...describeHistoryRecord(record),
-        children: record.children.map(describeHistoryRecord),
-      })),
+  const lines = useMemo<HistoryLine[]>(
+    () => toHistoryLines(flattenHistoryPages(pages ?? [])),
     [pages],
   );
 
@@ -53,7 +44,7 @@ export function useInventoryHistoryTimelineController(
   }
 
   return {
-    entries,
+    lines,
     driftBanner,
     isPending: query.isPending,
     isError: query.isError,

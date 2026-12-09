@@ -3,6 +3,7 @@ import { lazyWithPreload } from "@beyo/ui";
 import type { SurfaceRegistrations } from "@/providers/SurfaceProvider";
 import type { UpholsteryId, UpholsteryInventoryId } from "@/types/common";
 
+import type { InventoryBucketKey } from "./lib/inventory-buckets";
 import type { EditInventoryPrefill } from "./types";
 
 export const INVENTORY_DETAIL_SLIDE_ID = "upholstery-inventory-detail-slide";
@@ -13,6 +14,17 @@ export const INVENTORY_CARD_ACTIONS_SHEET_ID =
   "upholstery-inventory-card-actions";
 export const INVENTORY_DETAIL_ACTIONS_SHEET_ID =
   "upholstery-inventory-detail-actions";
+export const INVENTORY_BUCKET_SLIDE_ID = "upholstery-inventory-bucket-slide";
+
+/** A quantity pill's breakdown: the requirements or orders behind its number. */
+export type InventoryBucketSurfaceProps = {
+  inventoryId: UpholsteryInventoryId;
+  bucket: InventoryBucketKey;
+  /** Page title, e.g. "In need · Tyg Lillehammer". */
+  title: string;
+  /** The pill's own value, shown until the list's total has loaded. */
+  totalDisplay?: string;
+};
 
 export type InventoryDetailPrefill = {
   name: string;
@@ -109,6 +121,12 @@ const cardActionsSheet = lazyWithPreload(() =>
   })),
 );
 
+const bucketSlide = lazyWithPreload(() =>
+  import("./pages/InventoryBucketSlidePage").then((module) => ({
+    default: module.InventoryBucketSlidePage,
+  })),
+);
+
 const detailActionsSheet = lazyWithPreload(() =>
   import("./pages/InventoryDetailActionsSheetPage").then((module) => ({
     default: module.InventoryDetailActionsSheetPage,
@@ -133,6 +151,10 @@ export const upholsteryInventorySurfaces: SurfaceRegistrations = {
   [INVENTORY_CARD_ACTIONS_SHEET_ID]: {
     surface: "sheet",
     component: cardActionsSheet.Component,
+  },
+  [INVENTORY_BUCKET_SLIDE_ID]: {
+    surface: "slide",
+    component: bucketSlide.Component,
   },
   [INVENTORY_DETAIL_ACTIONS_SHEET_ID]: {
     surface: "sheet",

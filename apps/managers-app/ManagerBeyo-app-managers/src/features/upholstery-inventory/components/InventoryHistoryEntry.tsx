@@ -1,89 +1,68 @@
 import { cn } from "@beyo/lib";
 import { TimelineItem } from "@beyo/ui";
 
-import type { InventoryHistoryEntryViewModel } from "../controllers/use-inventory-history-timeline.controller";
-import { InventoryHistoryChildRow } from "./InventoryHistoryChildRow";
-import {
-  HistoryBadges,
-  HistoryDeltaChips,
-  HistoryTaskLabel,
-} from "./InventoryHistoryParts";
+import type { HistoryLine, HistoryLineTone } from "../lib/inventory-history-lines";
 
 type InventoryHistoryEntryProps = {
-  entry: InventoryHistoryEntryViewModel;
+  line: HistoryLine;
   isNewest: boolean;
-  isLastEntry: boolean;
+  isLast: boolean;
   onOpenTask: (taskId: string) => void;
 };
 
-/**
- * One movement plus the requirement state changes it caused. The parent and
- * each child are sibling timeline items, so each can be its own button.
- */
+const AMOUNT_TONE: Record<HistoryLineTone, string> = {
+  in: "text-emerald-700 dark:text-emerald-400",
+  out: "text-foreground",
+  neutral: "text-foreground",
+};
+
+/** One plain line: "Used 2.5 m · #1214", who and when, and the stock after it. */
 export function InventoryHistoryEntry({
-  entry,
+  line,
   isNewest,
-  isLastEntry,
+  isLast,
   onOpenTask,
 }: InventoryHistoryEntryProps): React.JSX.Element {
-  const hasChildren = entry.children.length > 0;
-  const task = entry.task;
+  const onlyTask = line.tasks.length === 1 ? line.tasks[0] : null;
 
   return (
-    <>
-      <TimelineItem
-        data-testid="inventory-history-entry"
-        emphasis={isNewest}
-        isLast={isLastEntry && !hasChildren}
-        spacing={hasChildren ? "tight" : "default"}
-        onClick={task ? () => onOpenTask(task.taskId) : undefined}
-      >
-        <p
-          className={cn(
-            "text-sm",
-            isNewest ? "text-foreground" : "text-foreground/75",
-          )}
-        >
-          {entry.title}
+    <TimelineItem
+      data-testid="inventory-history-entry"
+      emphasis={isNewest}
+      isLast={isLast}
+      onClick={onlyTask ? () => onOpenTask(onlyTask.taskId) : undefined}
+    >
+      <div className="flex min-w-0 items-baseline gap-3">
+        <p className="min-w-0 flex-1 truncate text-sm text-foreground">
+          <span className="font-semibold">{line.verb}</span>
+          {line.amount ? (
+            <span className={cn("ml-1 font-medium tabular-nums", AMOUNT_TONE[line.tone])}>
+              {line.amount}
+            </span>
+          ) : null}
+          {line.tasks.length > 0 ? (
+            <span className="ml-1 text-muted-foreground">
+              · {line.tasks.map((task) => task.label).join(", ")}
+            </span>
+          ) : null}
         </p>
-        {task ? (
-          <p className="mt-0.5 text-xs text-foreground/75">
-            <HistoryTaskLabel task={task} />
-          </p>
+        {line.storedAfter ? (
+          <span
+            className="shrink-0 text-xs tabular-nums text-muted-foreground"
+            data-testid="inventory-history-stored-after"
+          >
+            Stock {line.storedAfter}
+          </span>
         ) : null}
-        {entry.requirementLabel ? (
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Requirement {entry.requirementLabel}
-          </p>
-        ) : null}
-        <HistoryDeltaChips chips={entry.chips} />
-        <HistoryBadges badges={entry.badges} />
-        {entry.detailsLabel ? (
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {entry.detailsLabel}
-          </p>
-        ) : null}
-        {entry.note ? (
-          <p className="mt-0.5 text-xs text-muted-foreground">{entry.note}</p>
-        ) : null}
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {entry.actorLabel} · {entry.timeLabel}
+      </div>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {line.actorLabel} · {line.timeLabel}
+      </p>
+      {line.warning ? (
+        <p className="mt-0.5 text-xs text-[#8a5a00]" data-testid="inventory-history-warning">
+          {line.warning}
         </p>
-      </TimelineItem>
-
-      {entry.children.map((child, index) => {
-        const isLastChild = index === entry.children.length - 1;
-
-        return (
-          <InventoryHistoryChildRow
-            key={child.id}
-            child={child}
-            isLast={isLastEntry && isLastChild}
-            spacing={isLastChild ? "default" : "tight"}
-            onOpenTask={onOpenTask}
-          />
-        );
-      })}
-    </>
+      ) : null}
+    </TimelineItem>
   );
 }

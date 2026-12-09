@@ -117,6 +117,8 @@ export type ListOrderNeedItemsParams = ListOrderNeedsParams & {
 
 export type ListOrdersParams = ListOrderNeedsParams & {
   states?: readonly UpholsteryOrderState[];
+  /** Only the orders of these inventories (the inventory detail's Ordered pill). */
+  upholsteryInventoryIds?: readonly string[];
 };
 
 export type ListOrderItemsParams = ListOrderNeedsParams & {

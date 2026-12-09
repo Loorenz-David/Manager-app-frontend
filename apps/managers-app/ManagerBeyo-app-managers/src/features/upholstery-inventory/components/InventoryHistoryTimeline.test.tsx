@@ -127,16 +127,24 @@ describe("InventoryHistoryTimeline", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders entries with chips, badges, actor and nested children", async () => {
+  it("renders one plain line per event, hiding bookkeeping rows", async () => {
     mocks.listHistory.mockResolvedValue(
-      historyPage({ records: [receivedRecord, reservedRecord, openingRecord] }),
+      historyPage({
+        records: [
+          historyRecord({
+            ...receivedRecord,
+            after: buckets({ stored: "20.000" }),
+          }),
+          reservedRecord,
+          historyRecord({ client_id: "uih_alloc", movement_type: "allocation_run" }),
+          openingRecord,
+        ],
+      }),
     );
 
     renderTimeline();
 
-    expect(
-      await screen.findByText("Order received (20 m)"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Received")).toBeInTheDocument();
     expect(mocks.listHistory).toHaveBeenCalledWith(inventoryId, {
       limit: 20,
       cursor: null,
@@ -144,75 +152,38 @@ describe("InventoryHistoryTimeline", () => {
 
     const entries = screen.getAllByTestId("inventory-history-entry");
     expect(entries).toHaveLength(3);
-    expect(within(entries[0]).getByText("Stored +20 m")).toBeInTheDocument();
+    expect(within(entries[0]).getByText("20 m")).toBeInTheDocument();
+    expect(within(entries[0]).getByText(/#14 \(deleted\)/)).toBeInTheDocument();
+    expect(within(entries[0]).getByText("Stock 20 m")).toBeInTheDocument();
     expect(within(entries[0]).getByText(/anna ·/)).toBeInTheDocument();
-    expect(within(entries[1]).getByText("Reserved for production")).toBeInTheDocument();
-    expect(within(entries[1]).getByText("#12 Sofa")).toBeInTheDocument();
-    expect(within(entries[1]).getByText("Reconstructed")).toBeInTheDocument();
-    expect(within(entries[1]).getByText("Clamped")).toBeInTheDocument();
+    expect(within(entries[1]).getByText("In use")).toBeInTheDocument();
+    expect(within(entries[1]).getByText(/#12/)).toBeInTheDocument();
     expect(
-      within(entries[1]).getByText("Unrecorded change before this"),
-    ).toBeInTheDocument();
-    expect(
-      within(entries[2]).getByText("Opening balance (history starts here)"),
-    ).toBeInTheDocument();
-    // No actor and not reconstructed.
+      within(entries[1]).getByTestId("inventory-history-warning"),
+    ).toHaveTextContent(/outside the recorded actions/);
+    expect(within(entries[2]).getByText("History starts")).toBeInTheDocument();
     expect(within(entries[2]).getByText(/System ·/)).toBeInTheDocument();
-
-    const child = screen.getByTestId("inventory-history-child");
-    expect(within(child).getByText("#14 Chair")).toBeInTheDocument();
-    expect(within(child).getByText("(deleted)")).toBeInTheDocument();
-    expect(within(child).getByText("Ordered → Available")).toBeInTheDocument();
-
-    // Entries without a task are not tappable.
-    expect(entries[0].tagName).toBe("DIV");
-    expect(entries[2].tagName).toBe("DIV");
-    expect(entries[1].tagName).toBe("BUTTON");
-    expect(child.tagName).toBe("BUTTON");
   });
 
-  it("never nests a button inside another button", async () => {
+  it("opens the task of a line that concerns one task", async () => {
+    const user = userEvent.setup();
     mocks.listHistory.mockResolvedValue(
-      historyPage({
-        records: [
-          historyRecord({
-            ...receivedRecord,
-            task: task12,
-          }),
-          reservedRecord,
-        ],
-        pagination: { limit: 20, has_more: true, next_cursor: "c2" },
-      }),
+      historyPage({ records: [receivedRecord, reservedRecord, openingRecord] }),
     );
 
     const { container } = renderTimeline();
 
-    await screen.findByText("Order received (20 m)");
-    expect(container.querySelectorAll("button").length).toBeGreaterThan(2);
-    expect(container.querySelectorAll("button button")).toHaveLength(0);
-  });
-
-  it("opens the task when tapping a parent with a task and when tapping a child", async () => {
-    const user = userEvent.setup();
-    mocks.listHistory.mockResolvedValue(
-      historyPage({ records: [receivedRecord, reservedRecord] }),
-    );
-
-    renderTimeline();
-
-    await user.click(await screen.findByText("Reserved for production"));
+    await user.click(await screen.findByText("In use"));
     expect(mocks.open).toHaveBeenCalledWith("task-detail-test", {
       taskId: "tsk_12",
     });
-
-    await user.click(screen.getByText("Ordered → Available"));
+    await user.click(screen.getByText("Received"));
     expect(mocks.open).toHaveBeenLastCalledWith("task-detail-test", {
       taskId: "tsk_14",
     });
-
-    // The parent without a task does nothing.
-    await user.click(screen.getByText("Order received (20 m)"));
+    await user.click(screen.getByText("History starts"));
     expect(mocks.open).toHaveBeenCalledTimes(2);
+    expect(container.querySelectorAll("button button")).toHaveLength(0);
   });
 
   it("fetches the next page with the cursor on Show more and appends it", async () => {
@@ -236,9 +207,7 @@ describe("InventoryHistoryTimeline", () => {
 
     await user.click(await screen.findByTestId("inventory-history-show-more"));
 
-    expect(
-      await screen.findByText("Opening balance (history starts here)"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("History starts")).toBeInTheDocument();
     expect(mocks.listHistory).toHaveBeenLastCalledWith(inventoryId, {
       limit: 20,
       cursor: "cursor-2",
@@ -295,7 +264,7 @@ describe("InventoryHistoryTimeline", () => {
 
     renderTimeline();
 
-    await screen.findByText("Opening balance (history starts here)");
+    await screen.findByText("History starts");
     expect(
       screen.queryByTestId("inventory-history-drift-banner"),
     ).not.toBeInTheDocument();

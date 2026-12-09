@@ -18,7 +18,7 @@ export function InventoryHistoryTimeline({
   inventoryId,
 }: InventoryHistoryTimelineProps): React.JSX.Element {
   const controller = useInventoryHistoryTimelineController(inventoryId);
-  const { entries, driftBanner } = controller;
+  const { lines, driftBanner } = controller;
 
   return (
     <div
@@ -49,16 +49,16 @@ export function InventoryHistoryTimeline({
             </div>
           ) : null}
 
-          {entries.length === 0 ? (
+          {lines.length === 0 ? (
             <p className="text-sm text-muted-foreground">No history yet.</p>
           ) : (
             <Timeline>
-              {entries.map((entry, index) => (
+              {lines.map((line, index) => (
                 <InventoryHistoryEntry
-                  key={entry.id}
-                  entry={entry}
+                  key={line.id}
+                  isLast={index === lines.length - 1}
                   isNewest={index === 0}
-                  isLastEntry={index === entries.length - 1}
+                  line={line}
                   onOpenTask={controller.openTask}
                 />
               ))}

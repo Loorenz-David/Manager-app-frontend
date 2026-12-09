@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { FloatingKeyboardBar, preventFocusSteal } from "@beyo/ui";
-import { Pencil } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,37 +13,52 @@ function Metric({
   label,
   value,
   badge,
+  onOpen,
 }: {
   label: string;
   value: string;
   badge?: { text: string; positive: boolean };
+  onOpen: () => void;
 }): React.JSX.Element {
   return (
-    <div className="min-w-0 rounded-lg bg-muted/50 px-3 py-2">
-      <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-        <span className="truncate">{label}</span>
-        {badge ? (
-          <span
-            className={cn(
-              "shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold leading-tight",
-              badge.positive
-                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
-                : "bg-destructive/10 text-destructive",
-            )}
-          >
-            {badge.text}
+    <button
+      className="group flex min-w-0 items-center gap-2 rounded-2xl bg-card px-3.5 py-3 text-left ring-1 ring-border/70 transition active:scale-[0.98] active:bg-muted/40"
+      data-testid={`upholstery-inventory-metric-${label.toLowerCase().replace(/\s+/g, "-")}`}
+      type="button"
+      onClick={onOpen}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-xs font-medium text-muted-foreground">
+            {label}
           </span>
-        ) : null}
-      </dt>
-      <dd className="mt-1 truncate text-sm font-semibold text-foreground">
-        {value}
-      </dd>
-    </div>
+          {badge ? (
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold leading-tight",
+                badge.positive
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
+                  : "bg-destructive/10 text-destructive",
+              )}
+            >
+              {badge.text}
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-1 truncate text-lg font-semibold tabular-nums text-foreground">
+          {value}
+        </p>
+      </div>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground/70 transition group-active:translate-x-0.5"
+      />
+    </button>
   );
 }
 
 export function InventoryQuantityOverview(): React.JSX.Element | null {
-  const { inventoryId, detail } = useInventoryDetailContext();
+  const { inventoryId, detail, openBucket } = useInventoryDetailContext();
   const setStoredAmount = useSetStoredAmount();
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -144,7 +159,7 @@ export function InventoryQuantityOverview(): React.JSX.Element | null {
         />
       ) : (
         <button
-          className="flex items-center justify-between gap-3 rounded-xl bg-background px-4 py-3 text-left"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5 text-left ring-1 ring-border/70 transition active:scale-[0.99] active:bg-muted/40"
           type="button"
           onClick={startEdit}
         >
@@ -154,21 +169,27 @@ export function InventoryQuantityOverview(): React.JSX.Element | null {
                 Stored
               </span>
               {detail.availableIsPositive ? (
-                <span className="max-w-22 shrink-0 truncate rounded-full bg-emerald-200 px-1.5 py-px text-[10px] font-semibold leading-tight text-emerald-700">
+                <span className="max-w-22 shrink-0 truncate rounded-full bg-emerald-50 px-1.5 py-px text-[10px] font-semibold leading-tight text-emerald-700">
                   +{detail.availableDisplay}
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 truncate text-2xl font-semibold text-foreground">
+            <p className="mt-1 truncate text-3xl font-semibold tabular-nums text-foreground">
               {detail.storedDisplay}
             </p>
           </div>
-          <Pencil aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted/60">
+            <Pencil aria-hidden="true" className="size-4 text-foreground" />
+          </span>
         </button>
       )}
 
-      <dl className="grid grid-cols-2 gap-2">
-        <Metric label="Ordered" value={detail.orderedDisplay} />
+      <div className="grid grid-cols-2 gap-2">
+        <Metric
+          label="Ordered"
+          value={detail.orderedDisplay}
+          onOpen={() => openBucket("ordered", detail.orderedDisplay)}
+        />
         <Metric
           label="In need"
           value={detail.inNeedDisplay}
@@ -177,10 +198,19 @@ export function InventoryQuantityOverview(): React.JSX.Element | null {
               ? { text: detail.availableDisplay, positive: false }
               : undefined
           }
+          onOpen={() => openBucket("in_need", detail.inNeedDisplay)}
         />
-        <Metric label="In use" value={detail.inUseDisplay} />
-        <Metric label="Total used" value={detail.totalUsedDisplay} />
-      </dl>
+        <Metric
+          label="In use"
+          value={detail.inUseDisplay}
+          onOpen={() => openBucket("in_use", detail.inUseDisplay)}
+        />
+        <Metric
+          label="Total used"
+          value={detail.totalUsedDisplay}
+          onOpen={() => openBucket("total_used", detail.totalUsedDisplay)}
+        />
+      </div>
     </div>
   );
 }

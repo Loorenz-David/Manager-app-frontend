@@ -14,4 +14,7 @@ export const upholsteryInventoryKeys = {
   // `upholstery:inventory-updated`, delete) also covers the history timeline.
   history: (id: UpholsteryInventoryId) =>
     [...upholsteryInventoryKeys.detail(id), "history"] as const,
+  // Also nested under detail(id): the bucket pages refresh with the inventory.
+  bucket: (id: UpholsteryInventoryId, bucket: string) =>
+    [...upholsteryInventoryKeys.detail(id), "bucket", bucket] as const,
 };

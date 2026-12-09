@@ -8,10 +8,14 @@ import type { UpholsteryInventoryId } from "@/types/common";
 import { upholsteryInventoryKeys } from "../api/upholstery-inventory-keys";
 import { useGetUpholsteryInventoryQuery } from "../api/use-get-upholstery-inventory-query";
 import { deriveInventoryCondition } from "../lib/condition";
+import type { InventoryBucketKey } from "../lib/inventory-buckets";
+import { INVENTORY_BUCKETS } from "../lib/inventory-buckets";
 import {
+  INVENTORY_BUCKET_SLIDE_ID,
   INVENTORY_CREATION_SLIDE_ID,
   INVENTORY_DETAIL_ACTIONS_SHEET_ID,
   STORED_AMOUNT_SHEET_ID,
+  type InventoryBucketSurfaceProps,
   type InventoryCreationSurfaceProps,
   type InventoryDetailActionsSurfaceProps,
   type InventoryDetailPrefill,
@@ -81,6 +85,16 @@ export function useInventoryDetailController(
     } satisfies StoredAmountSurfaceProps);
   }
 
+  function openBucket(bucket: InventoryBucketKey, totalDisplay: string): void {
+    const label = INVENTORY_BUCKETS[bucket].label;
+    useSurfaceStore.getState().open(INVENTORY_BUCKET_SLIDE_ID, {
+      inventoryId,
+      bucket,
+      title: detail?.name ? `${label} · ${detail.name}` : label,
+      totalDisplay,
+    } satisfies InventoryBucketSurfaceProps);
+  }
+
   function openDetailActions(): void {
     useSurfaceStore.getState().open(INVENTORY_DETAIL_ACTIONS_SHEET_ID, {
       inventoryId,
@@ -116,6 +130,7 @@ export function useInventoryDetailController(
     isError: query.isError && !detail,
     refetch,
     openStoredAmountEditor,
+    openBucket,
     openDetailActions,
     openEdit,
   };
