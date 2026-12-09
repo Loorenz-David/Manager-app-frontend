@@ -85,6 +85,37 @@ describe("fromShopifyMetafieldWireValue", () => {
   });
 });
 
+describe("measurements metafields", () => {
+  it("normalizes Shopify decimals and decimal lists for the form", () => {
+    expect(fromShopifyMetafieldWireValue("number_decimal", "73.0")).toBe("73");
+    expect(fromShopifyMetafieldWireValue("number_decimal", "46.5")).toBe("46.5");
+    expect(fromShopifyMetafieldWireValue("list.number_decimal", '["50.0","50.0"]')).toBe('["50","50"]');
+    expect(fromShopifyMetafieldWireValue("list.number_decimal", "[]")).toBeNull();
+    expect(fromShopifyMetafieldWireValue("number_integer", "2")).toBe("2");
+    expect(fromShopifyMetafieldWireValue("number_integer", "0")).toBe("0");
+  });
+
+  it("keeps the namespace of each prefilled metafield", () => {
+    const values = mapShopifyItemProductToFormValues({
+      shops: [
+        shop({
+          product: {
+            ...product,
+            metafields: [
+              { namespace: "measurements", key: "height", type: "number_decimal", value: "74.0", definition_id: "def_h" },
+              { key: "material", type: "single_line_text_field", value: "Oak", definition_id: "def_material" },
+            ],
+          },
+        }),
+      ],
+    } as ShopifyItemProductResponse);
+    expect(values?.metafields.map((m) => [m.namespace, m.key, m.value])).toEqual([
+      ["measurements", "height", "74"],
+      ["custom", "material", "Oak"],
+    ]);
+  });
+});
+
 describe("htmlToPlainText", () => {
   it("handles empty input and line breaks", () => {
     expect(htmlToPlainText(null)).toBe("");

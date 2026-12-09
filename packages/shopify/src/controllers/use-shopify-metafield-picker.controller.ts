@@ -15,11 +15,7 @@ import {
   normalizeShopifyMetafieldFields,
   normalizeUnavailableMetafieldDefinitions,
 } from "../lib/normalize-shopify-metafield-fields";
-import {
-  findDimensionTextMirrorFields,
-  toDimensionTextMirrorValue,
-} from "../lib/shopify-dimension-text-mirror";
-import { resolveWidthExtensionMirrorUpdates } from "../lib/shopify-width-extension-mirror";
+import { resolveMeasurementsTextMirrorUpdates } from "../lib/shopify-measurements-text-mirror";
 import { createMetafieldFieldIdentity } from "../lib/shopify-metafield-identity";
 import {
   belongsToMetafieldStep,
@@ -383,27 +379,19 @@ export function useShopifyMetafieldPickerController({
 
   const updateFieldValue = useCallback(
     (field: ShopifyMetafieldField, nextValue: string) => {
-      // TEMPORARY: see shopify-dimension-text-mirror.ts and
-      // shopify-width-extension-mirror.ts.
+      // TEMPORARY: see shopify-measurements-text-mirror.ts.
       const candidates = [
         ...activeFields,
         ...allSavedFields,
         ...categorySearchResults,
         ...searchResults,
       ];
-      const mirrorUpdates =
-        resolveWidthExtensionMirrorUpdates(
-          field,
-          nextValue,
-          candidates,
-          valueForField,
-        ) ??
-        findDimensionTextMirrorFields(field, candidates).map(
-          (mirror): [ShopifyMetafieldField, string] => [
-            mirror,
-            toDimensionTextMirrorValue(nextValue),
-          ],
-        );
+      const mirrorUpdates = resolveMeasurementsTextMirrorUpdates(
+        field,
+        nextValue,
+        candidates,
+        valueForField,
+      );
       const updates: Array<[ShopifyMetafieldField, string]> = [
         [field, nextValue],
         ...mirrorUpdates,

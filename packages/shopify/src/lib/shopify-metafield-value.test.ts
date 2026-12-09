@@ -4,6 +4,7 @@ import {
   isMetafieldValueFilled,
   isSubmittableMetafieldEntry,
   toShopifyMetafieldFormValue,
+  toShopifyMetafieldWireKey,
   toShopifyMetafieldWireValue,
 } from "./shopify-metafield-value";
 
@@ -134,5 +135,46 @@ describe("shopify metafield value helpers", () => {
         value: "invalid",
       }),
     ).toBe(false);
+  });
+});
+
+describe("decimal metafield helpers", () => {
+  const decimal = { type: "number_decimal", validations: [] } as const;
+  const decimalList = { type: "list.number_decimal", validations: [] } as const;
+
+  it("validates decimal and decimal list drafts", () => {
+    expect(isMetafieldValueFilled(decimal, "74.5")).toBe(true);
+    expect(isMetafieldValueFilled(decimal, "-1")).toBe(false);
+    expect(isMetafieldValueFilled(decimalList, '["50","50"]')).toBe(true);
+    expect(isMetafieldValueFilled(decimalList, "[]")).toBe(false);
+    expect(isSubmittableMetafieldEntry({ type: "number_decimal", value: "x" } as never)).toBe(false);
+  });
+
+  it("sends decimals as strings and decimal lists as string arrays", () => {
+    expect(toShopifyMetafieldWireValue({ type: "number_decimal", value: "74.50" })).toEqual({
+      type: "number_decimal",
+      value: "74.5",
+    });
+    expect(toShopifyMetafieldWireValue({ type: "list.number_decimal", value: "[50,41.5]" })).toEqual({
+      type: "list.number_decimal",
+      value: ["50", "41.5"],
+    });
+  });
+
+  it("validates and sends number_integer values (extensions_quantity)", () => {
+    const integer = { type: "number_integer", validations: [] } as const;
+    expect(isMetafieldValueFilled(integer, "0")).toBe(true);
+    expect(isMetafieldValueFilled(integer, "2")).toBe(true);
+    expect(isMetafieldValueFilled(integer, "2.5")).toBe(false);
+    expect(isSubmittableMetafieldEntry({ type: "number_integer", value: "x" } as never)).toBe(false);
+    expect(toShopifyMetafieldWireValue({ type: "number_integer", value: " 2 " })).toEqual({
+      type: "number_integer",
+      value: "2",
+    });
+  });
+
+  it("uses namespace.key outside the custom namespace", () => {
+    expect(toShopifyMetafieldWireKey({ namespace: "custom", key: "totalheight" })).toBe("totalheight");
+    expect(toShopifyMetafieldWireKey({ namespace: "measurements", key: "height" })).toBe("measurements.height");
   });
 });

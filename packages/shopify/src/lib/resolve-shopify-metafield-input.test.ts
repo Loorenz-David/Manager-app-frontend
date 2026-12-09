@@ -35,4 +35,14 @@ describe("resolveMetafieldInputKind", () => {
       resolveMetafieldInputKind({ type: "list.dimension", validations: [] }),
     ).toBe("tags");
   });
+
+  it("resolves decimal measurements and decimal lists", () => {
+    expect(resolveMetafieldInputKind({ type: "number_decimal", validations: [] })).toBe("decimal");
+    expect(resolveMetafieldInputKind({ type: "list.number_decimal", validations: [] })).toBe(
+      "decimal_list",
+    );
+    expect(resolveMetafieldInputKind({ type: "number_integer", validations: [] })).toBe(
+      "integer",
+    );
+  });
 });

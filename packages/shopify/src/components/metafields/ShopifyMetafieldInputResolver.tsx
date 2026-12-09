@@ -6,7 +6,10 @@ import { resolveMetafieldInputKind } from "../../lib/resolve-shopify-metafield-i
 import { shopifyMetafieldDisplayName } from "../../lib/shopify-metafield-step";
 import type { ShopifyMetafieldField } from "../../types";
 import { ShopifyMetafieldUnsupportedField } from "./ShopifyMetafieldUnsupportedField";
+import { isMeasurementsField } from "../../lib/shopify-measurements-text-mirror";
 import { ShopifyMetafieldChoiceInput } from "./inputs/ShopifyMetafieldChoiceInput";
+import { ShopifyMetafieldDecimalInput } from "./inputs/ShopifyMetafieldDecimalInput";
+import { ShopifyMetafieldDecimalListInput } from "./inputs/ShopifyMetafieldDecimalListInput";
 import { ShopifyMetafieldDimensionInput } from "./inputs/ShopifyMetafieldDimensionInput";
 import { ShopifyMetafieldTextInput } from "./inputs/ShopifyMetafieldTextInput";
 import { ShopifyMetafieldTagsInput } from "./inputs/ShopifyMetafieldTagsInput";
@@ -38,6 +41,8 @@ export function ShopifyMetafieldInputResolver({
   const inputId = `shopify-metafield-${encodeURIComponent(field.identity)}`;
   const kind = resolveMetafieldInputKind(field);
   const displayName = shopifyMetafieldDisplayName(field.name);
+  // measurements.* values are centimetres (see the measurements migration).
+  const unitLabel = isMeasurementsField(field) ? "cm" : undefined;
   return (
     <div className="flex flex-col gap-2">
       <FieldLabelRow
@@ -78,6 +83,31 @@ export function ShopifyMetafieldInputResolver({
               id={inputId}
               value={value}
               onChange={onChange}
+              disabled={disabled}
+            />
+          ) : kind === "decimal" ? (
+            <ShopifyMetafieldDecimalInput
+              id={inputId}
+              value={value}
+              onChange={onChange}
+              unitLabel={unitLabel}
+              disabled={disabled}
+            />
+          ) : kind === "integer" ? (
+            <ShopifyMetafieldDecimalInput
+              id={inputId}
+              value={value}
+              onChange={onChange}
+              allowDecimal={false}
+              disabled={disabled}
+              inputTestId="shopify-metafield-integer-input"
+            />
+          ) : kind === "decimal_list" ? (
+            <ShopifyMetafieldDecimalListInput
+              id={inputId}
+              value={value}
+              onChange={onChange}
+              unitLabel={unitLabel}
               disabled={disabled}
             />
           ) : kind === "dimension" ? (

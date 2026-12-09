@@ -323,6 +323,54 @@ describe("resolveShopifyProductSyncSubmit", () => {
     expect(ProcessShopifyProductsRequestSchema.safeParse(result.payload).success).toBe(true);
   });
 
+  it("addresses measurements metafields as namespace.key, for writes and deletes", () => {
+    const height = {
+      shopIntegrationId: "shop_1",
+      shopifyMetafieldDefinitionId: "def_height",
+      namespace: "measurements",
+      key: "height",
+      type: "number_decimal",
+      value: "74.50",
+    };
+    const extensions = {
+      ...height,
+      shopifyMetafieldDefinitionId: "def_extensions",
+      key: "extensions",
+      type: "list.number_decimal",
+      value: '["50","50"]',
+    };
+    const depth = { ...height, shopifyMetafieldDefinitionId: "def_depth", key: "depth", value: "90" };
+    const totalHeight = {
+      ...height,
+      shopifyMetafieldDefinitionId: "def_totalheight",
+      namespace: "custom",
+      key: "totalheight",
+      type: "single_line_text_field",
+      value: "74.5 cm",
+    };
+    const result = resolveShopifyProductSyncSubmit({
+      values: {
+        ...base,
+        shopIntegrationIds: ["shop_1"],
+        sku: "SKU-1",
+        metafields: [height, extensions, totalHeight, { ...depth, value: "" }],
+      },
+      itemClientId: "item_1",
+      itemArticleNumber: null,
+      existingMetafields: [depth],
+    });
+
+    expect(result.kind).toBe("submit");
+    if (result.kind !== "submit") return;
+    expect(result.payload.items[0].metafields).toEqual({
+      "measurements.height": { type: "number_decimal", value: "74.5" },
+      "measurements.extensions": { type: "list.number_decimal", value: ["50", "50"] },
+      totalheight: { type: "single_line_text_field", value: "74.5 cm" },
+    });
+    expect(result.payload.items[0].metafields_to_delete).toEqual(["measurements.depth"]);
+    expect(ProcessShopifyProductsRequestSchema.safeParse(result.payload).success).toBe(true);
+  });
+
   it("sends a per-shop item when the only change is clearing every metafield", () => {
     const material = {
       shopIntegrationId: "shop_1",

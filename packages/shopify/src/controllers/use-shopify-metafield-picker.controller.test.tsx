@@ -164,15 +164,20 @@ describe("useShopifyMetafieldPickerController step filtering", () => {
   });
 });
 
-describe("useShopifyMetafieldPickerController table width rule", () => {
+describe("useShopifyMetafieldPickerController measurements text mirror", () => {
+  const measurement = (name: string, key: string, order: number, type = "number_decimal") => ({
+    ...preference(name, `measurements_${key}`, order),
+    namespace: "measurements",
+    key,
+    type,
+  });
   const tableFields = [
-    { ...preference("Width Dimension", "width_dimension", 0), type: "dimension" },
-    preference("Width", "totalwidth", 1),
-    { ...preference("Extension Dimension", "extension_dimension", 2), type: "dimension" },
-    {
-      ...preference("Extension Quantity", "extension_quantity", 3),
-      validations: [{ name: "choices", value: '["1","2","3"]' }],
-    },
+    measurement("Height", "height", 0),
+    measurement("Width", "width", 1),
+    measurement("Extensions", "extensions", 2, "list.number_decimal"),
+    preference("Height (deprecated)", "totalheight", 3),
+    preference("Width (deprecated)", "totalwidth", 4),
+    { ...preference("Extensions Quantity", "extensions_quantity", 5), type: "number_integer" },
   ];
 
   beforeEach(() => {
@@ -181,33 +186,68 @@ describe("useShopifyMetafieldPickerController table width rule", () => {
     mocks.searchQuery.mockReturnValue({ data: undefined, hasNextPage: false, isFetching: false, isFetchingNextPage: false, fetchNextPage: mocks.fetchNextPage });
   });
 
-  it("writes base width plus every extension into the Width text field", async () => {
+  function render(value: Array<{ key: string; namespace: string; type: string; value: string }>) {
     const onChange = vi.fn();
-    const entry = (key: string, type: string, value: string) => ({
-      shopIntegrationId: "shop-1", shopifyMetafieldDefinitionId: key, namespace: "custom", key, type, value,
-    });
-    const value = [
-      entry("width_dimension", "dimension", "100"),
-      entry("extension_dimension", "dimension", "50"),
-    ];
-    const { result } = renderHook(() => useShopifyMetafieldPickerController({
+    const entries = value.map((entry) => ({
+      shopIntegrationId: "shop-1",
+      shopifyMetafieldDefinitionId: entry.namespace === "measurements" ? `measurements_${entry.key}` : entry.key,
+      ...entry,
+    }));
+    const hook = renderHook(() => useShopifyMetafieldPickerController({
       step: "metafields",
       shopIntegrationIds: selectedShops,
       itemCategoryId: "category-1",
-      value,
+      value: entries,
       onChange,
     }));
+    return { ...hook, onChange };
+  }
 
-    await waitFor(() => expect(result.current.activeFields).toHaveLength(4));
-    const quantity = result.current.activeFields.find((field) => field.key === "extension_quantity")!;
-    act(() => result.current.updateFieldValue(quantity, "2"));
+  it("copies a typed height into the deprecated Height text field", async () => {
+    const { result, onChange } = render([]);
+    await waitFor(() => expect(result.current.activeFields).toHaveLength(6));
+    const height = result.current.activeFields.find((field) => field.key === "height")!;
+    act(() => result.current.updateFieldValue(height, "74.5"));
 
     expect(onChange).toHaveBeenLastCalledWith(expect.arrayContaining([
-      expect.objectContaining({ key: "extension_quantity", value: "2" }),
-      expect.objectContaining({ key: "totalwidth", value: "100 + 50 + 50 cm" }),
+      expect.objectContaining({ namespace: "measurements", key: "height", value: "74.5" }),
+      expect.objectContaining({ namespace: "custom", key: "totalheight", value: "74.5 cm" }),
+    ]));
+  });
+
+  it("writes base width plus every extension leaf into the Width text field", async () => {
+    const { result, onChange } = render([
+      { namespace: "measurements", key: "width", type: "number_decimal", value: "120" },
+    ]);
+    await waitFor(() => expect(result.current.activeFields).toHaveLength(6));
+    const extensions = result.current.activeFields.find((field) => field.key === "extensions")!;
+    act(() => result.current.updateFieldValue(extensions, '["50","45"]'));
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ namespace: "measurements", key: "extensions", value: '["50","45"]' }),
+      expect.objectContaining({ namespace: "custom", key: "totalwidth", value: "120 + 50 + 45 cm" }),
     ]));
     expect(result.current.valueForField(
       result.current.activeFields.find((field) => field.key === "totalwidth")!,
-    )).toBe("100 + 50 + 50 cm");
+    )).toBe("120 + 50 + 45 cm");
+    expect(onChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ namespace: "custom", key: "extensions_quantity", value: "2" }),
+    ]));
+  });
+
+  it("repeats the extension leaf when a quantity is typed", async () => {
+    const { result, onChange } = render([
+      { namespace: "measurements", key: "width", type: "number_decimal", value: "120" },
+      { namespace: "measurements", key: "extensions", type: "list.number_decimal", value: '["50"]' },
+    ]);
+    await waitFor(() => expect(result.current.activeFields).toHaveLength(6));
+    const quantity = result.current.activeFields.find((field) => field.key === "extensions_quantity")!;
+    act(() => result.current.updateFieldValue(quantity, "2"));
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ namespace: "custom", key: "extensions_quantity", value: "2" }),
+      expect.objectContaining({ namespace: "measurements", key: "extensions", value: '["50","50"]' }),
+      expect.objectContaining({ namespace: "custom", key: "totalwidth", value: "120 + 50 + 50 cm" }),
+    ]));
   });
 });

@@ -483,7 +483,8 @@ export const ProcessShopifyProductItemRequestSchema = z.object({
   sku: z.string().optional(),
   item_article_number: z.string().optional(),
   metafields: ShopifyProductSyncMetafieldsSchema.optional(),
-  // Keys (namespace "custom") to remove from an existing product.
+  // Metafields to remove from an existing product: a bare key is custom.<key>,
+  // any other namespace is "<namespace>.<key>" (same as the metafields keys).
   metafields_to_delete: z.array(z.string()).optional(),
   // ManagerBeyo item: links the Shopify product to the item and fills an empty item SKU.
   item_client_id: z.string().optional(),
@@ -551,6 +552,8 @@ export const ShopifyItemProductSnapshotSchema = z.object({
   barcode: z.string().nullable(),
   metafields: z.array(
     z.object({
+      // Absent from older responses, which only read the custom namespace.
+      namespace: z.string().nullable().optional(),
       key: z.string(),
       type: z.string().nullable(),
       value: z.string().nullable(),

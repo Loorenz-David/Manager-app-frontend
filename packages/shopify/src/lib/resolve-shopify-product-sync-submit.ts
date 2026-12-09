@@ -5,6 +5,7 @@ import type {
 } from "../types";
 import {
   isSubmittableMetafieldEntry,
+  toShopifyMetafieldWireKey,
   toShopifyMetafieldWireValue,
 } from "./shopify-metafield-value";
 
@@ -30,7 +31,7 @@ export function isFormFilled(values: ShopifyProductSyncFormValues): boolean {
 }
 
 /**
- * Keys present on the existing Shopify product (the form's prefilled
+ * Wire keys (see toShopifyMetafieldWireKey) present on the existing Shopify product (the form's prefilled
  * baseline) that the worker has cleared, for one shop. Only baseline entries
  * are candidates, so metafields the form never showed are never deleted.
  */
@@ -46,7 +47,7 @@ export function resolveClearedMetafieldKeys(
           entry.shopIntegrationId === shopIntegrationId &&
           isSubmittableMetafieldEntry(entry),
       )
-      .map((entry) => entry.key),
+      .map(toShopifyMetafieldWireKey),
   );
   return Array.from(
     new Set(
@@ -54,9 +55,9 @@ export function resolveClearedMetafieldKeys(
         .filter(
           (entry) =>
             entry.shopIntegrationId === shopIntegrationId &&
-            !keptKeys.has(entry.key),
+            !keptKeys.has(toShopifyMetafieldWireKey(entry)),
         )
-        .map((entry) => entry.key),
+        .map(toShopifyMetafieldWireKey),
     ),
   );
 }
@@ -147,7 +148,10 @@ export function resolveShopifyProductSyncSubmit({
                 entry.shopIntegrationId === shopIntegrationId &&
                 isSubmittableMetafieldEntry(entry),
             )
-            .map((entry) => [entry.key, toShopifyMetafieldWireValue(entry)]),
+            .map((entry) => [
+              toShopifyMetafieldWireKey(entry),
+              toShopifyMetafieldWireValue(entry),
+            ]),
         );
         const clearedKeys = clearedKeysByShop.get(shopIntegrationId) ?? [];
         return {

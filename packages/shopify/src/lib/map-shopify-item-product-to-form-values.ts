@@ -5,9 +5,15 @@ import type {
   ShopifyProductSyncInventoryQuantity,
   ShopifyProductSyncMetafieldValue,
 } from "../types";
+import {
+  normalizeDecimalString,
+  normalizeIntegerString,
+  parseDecimalListValue,
+  stringifyDecimalListValue,
+} from "./shopify-decimal-value";
 import { parseShopifyMetafieldTagsValue } from "./shopify-metafield-tags-value";
 
-/** Product sync reads and writes product metafields in this namespace only. */
+/** Namespace of a product metafield when an older response omits it. */
 export const SHOPIFY_PRODUCT_SYNC_METAFIELD_NAMESPACE = "custom";
 
 const CENTIMETERS_PER_UNIT: Record<string, number> = {
@@ -44,6 +50,12 @@ export function fromShopifyMetafieldWireValue(
   type: string,
   value: string,
 ): string | null {
+  if (type === "number_decimal") return normalizeDecimalString(value);
+  if (type === "number_integer") return normalizeIntegerString(value);
+  if (type === "list.number_decimal") {
+    const items = parseDecimalListValue(value);
+    return items?.length ? stringifyDecimalListValue(items) : null;
+  }
   if (type.startsWith("list.")) {
     // The form stores tags as the same JSON array string Shopify uses.
     return parseShopifyMetafieldTagsValue(value).length ? value : null;
@@ -116,7 +128,7 @@ export function mapShopifyItemProductToFormValues(
       metafields.push({
         shopIntegrationId: shop.shop_integration_id,
         shopifyMetafieldDefinitionId: metafield.definition_id,
-        namespace: SHOPIFY_PRODUCT_SYNC_METAFIELD_NAMESPACE,
+        namespace: metafield.namespace || SHOPIFY_PRODUCT_SYNC_METAFIELD_NAMESPACE,
         key: metafield.key,
         type: metafield.type,
         value,
